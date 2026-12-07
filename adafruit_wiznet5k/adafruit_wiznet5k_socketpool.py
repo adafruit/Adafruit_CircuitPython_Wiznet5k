@@ -787,11 +787,11 @@ class Socket:
         """
         Return True if socket is in blocking mode, False if in non-blocking.
 
-        This is equivalent to checking socket.gettimeout() == 0.
+        This is equivalent to checking socket.gettimeout() != 0.
 
         :return bool: Blocking mode of the socket.
         """
-        return self.gettimeout() == 0
+        return self.gettimeout() != 0
 
     @property
     @_check_socket_closed
