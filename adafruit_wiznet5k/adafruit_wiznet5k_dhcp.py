@@ -67,6 +67,9 @@ _MAX_DHCP_OPT = const(0x10)
 
 _SNMR_UDP = const(0x02)
 
+# Longest interval ticks_add() accepts, and the ticks half-period.
+_MAX_TICKS_INTERVAL = const((1 << 28) - 1)
+
 # Default DHCP Server port
 _DHCP_SERVER_PORT = const(67)
 # DHCP Lease Time, in seconds
@@ -87,6 +90,21 @@ _OPT_END = const(255)
 # Packet buffer
 _BUFF_LENGTH = 512
 _BUFF = bytearray(_BUFF_LENGTH)
+
+
+def _ticks_add_interval(start_ticks: int, interval: int) -> int:
+    """Add an interval in milliseconds to ticks, clamped to the ticks_add() range.
+
+    DHCP lease, T1 and T2 values come from the server and can exceed the ticks
+    half-period (for example a seven-day lease), which makes ``ticks_add`` raise
+    OverflowError.
+
+    :param int start_ticks: The tick value to add the interval to.
+    :param int interval: The interval in milliseconds.
+
+    :returns int: The wrapped tick value for the interval.
+    """
+    return ticks_add(start_ticks, min(interval, _MAX_TICKS_INTERVAL))
 
 
 class DHCP:
@@ -293,9 +311,11 @@ class DHCP:
             elif message_type == _DHCP_ACK:
                 debug_msg("Message is ACK, setting FSM state to BOUND.", self._debug)
                 lease = self._lease or 60
-                self._lease_timeout = ticks_add(self._start_ticks, lease * 1000)
-                self._t1_timeout = ticks_add(self._start_ticks, (self._t1 or (lease // 2)) * 1000)
-                self._t2_timeout = ticks_add(
+                self._lease_timeout = _ticks_add_interval(self._start_ticks, lease * 1000)
+                self._t1_timeout = _ticks_add_interval(
+                    self._start_ticks, (self._t1 or (lease // 2)) * 1000
+                )
+                self._t2_timeout = _ticks_add_interval(
                     self._start_ticks, (self._t2 or (lease - lease // 8)) * 1000
                 )
                 self._increment_transaction_id()
