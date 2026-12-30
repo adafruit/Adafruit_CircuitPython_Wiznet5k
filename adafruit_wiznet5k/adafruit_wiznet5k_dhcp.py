@@ -82,6 +82,7 @@ _DHCP_SERVER_ID = const(54)
 _T1_VAL = const(58)
 _T2_VAL = const(59)
 _LEASE_TIME = const(51)
+_OPT_PAD = const(0)
 _OPT_END = const(255)
 
 # Packet buffer
@@ -597,7 +598,11 @@ class DHCP:
         # Parse options
         msg_type = None
         ptr = 240
-        while _BUFF[ptr] != _OPT_END:
+        while ptr < _BUFF_LENGTH and _BUFF[ptr] != _OPT_END:
+            if _BUFF[ptr] == _OPT_PAD:
+                # The pad option is a single byte with no length byte.
+                ptr += 1
+                continue
             ptr, data_type, data = option_reader(ptr)
             if data_type == _MSG_TYPE:
                 msg_type = data[0]
@@ -615,8 +620,6 @@ class DHCP:
                 self._t1 = int.from_bytes(data, "big")
             elif data_type == _T2_VAL:
                 self._t2 = int.from_bytes(data, "big")
-            elif data_type == 0:
-                break
 
         debug_msg(
             f"Msg Type: {msg_type}\nSubnet Mask: {self.subnet_mask}\nDHCP Server IP: {self.dhcp_server_ip}\nDNS Server IP: {self.dns_server_ip}\
